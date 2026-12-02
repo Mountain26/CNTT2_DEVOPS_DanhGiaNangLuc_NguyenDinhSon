@@ -28,6 +28,7 @@ Repository: https://github.com/Mountain26/CNTT2_DEVOPS_DanhGiaNangLuc_NguyenDinh
 - Cổng 8080 đang do `lms-fsb-local-api-1` sử dụng, nên kiểm thử với biến `PROXY_PORT=18091`; mặc định khi không đặt biến này vẫn là 8080 theo đề.
 - `GET /api/products` qua proxy trả HTTP 200; `/actuator/health` có ứng dụng và PostgreSQL đều UP; `/api/version` trả `prod`.
 - DB và app đều healthy; lần khởi động đầu app có RestartCount bằng 0; `nginx -t` thành công.
+- Healthcheck DB dùng TCP `127.0.0.1`, tránh nhận nhầm PostgreSQL tạm thời chỉ mở Unix socket trong quá trình khởi tạo là DB đã sẵn sàng cho app.
 - Đã tạo sản phẩm `phase2-persistence-check`, kiểm tra giữ dữ liệu sau `down` rồi `up` (không dùng `down -v`).
 
 Lệnh nghiệm thu trên máy có cổng 8080 trống:
@@ -58,7 +59,15 @@ Trên máy đang bận cổng 8080, dùng `PROXY_PORT=18091 docker compose ...` 
 
 Pipeline test trước khi phát hành, gắn nhãn OCI liên kết source repository và commit, dùng cache Docker build giữa các lần chạy.
 
-Image phát hành dự kiến: `ghcr.io/mountain26/shoplite-km:release-1`. Sau khi pipeline chạy xanh, xác minh visibility Public và chạy image được pull ẩn danh:
+Image đã phát hành: `ghcr.io/mountain26/shoplite-km:release-1`.
+
+- Tag `release-1` trỏ vào commit `7048083` trên main và đã push lên GitHub.
+- CI: https://github.com/Mountain26/CNTT2_DEVOPS_DanhGiaNangLuc_NguyenDinhSon/actions/runs/46793772688 — success.
+- Release: https://github.com/Mountain26/CNTT2_DEVOPS_DanhGiaNangLuc_NguyenDinhSon/actions/runs/46793791546 — success, gồm test, login GHCR, build và push.
+- GHCR manifest của tag trả HTTP 200 với token pull cấp cho client ẩn danh, không dùng tài khoản GitHub: image có thể truy cập công khai.
+- Digest manifest: `sha256:56620bec2ec36fc74966cc3fddc470316f22d949cd37727d13a8d4c7abe92c4f`.
+
+Lệnh chạy image phát hành:
 
 ```sh
 docker run --rm -p 8080:8080 -e SPRING_PROFILES_ACTIVE=local ghcr.io/mountain26/shoplite-km:release-1
@@ -71,5 +80,5 @@ curl -f http://localhost:8080/actuator/health
 |---|---|---|---|
 | 1 | Triển khai Phase 2 theo đề ShopLite. | Đồng bộ mật khẩu DB, sửa DNS của app/upstream và đường dẫn mount cấu hình Nginx. | Áp dụng sau khi đối chiếu tên service, khóa trong `.env.example` và cấu trúc cấu hình Nginx; kiểm chứng bằng config, nginx -t và HTTP qua proxy. |
 | 2 | Bảo đảm lần khởi động đầu trên volume trống không phải restart app. | Healthcheck db/app và depends_on với service_healthy. | Áp dụng và kiểm chứng DB/app healthy, RestartCount của app bằng 0. Không chỉ dùng restart policy để che lỗi khởi động sớm. |
-| 3 | Sửa pipeline phát hành theo tag release-*. | Sửa trigger, JDK, working directory, build context, quyền package và tên image chữ thường; kiểm tra tag thuộc main. | Áp dụng; kết quả workflow và quyền truy cập image cần được xác minh trên GitHub/GHCR sau khi push tag. |
+| 3 | Sửa pipeline phát hành theo tag release-*. | Sửa trigger, JDK, working directory, build context, quyền package và tên image chữ thường; kiểm tra tag thuộc main. | Áp dụng; CI và release đã xanh trên GitHub. Kiểm tra manifest GHCR bằng kết nối ẩn danh trả HTTP 200, không chỉ kết luận từ trạng thái push thành công. |
 | 4 | Kiểm thử trên máy đang có ứng dụng khác chiếm cổng 8080. | Cho phép ghi đè PROXY_PORT, mặc định vẫn 8080. | Dùng 18091 trong project kiểm thử riêng; giữ cổng mặc định theo đề và không dừng ứng dụng LMS. |
