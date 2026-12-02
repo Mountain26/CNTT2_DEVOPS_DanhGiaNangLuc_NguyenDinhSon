@@ -1,8 +1,8 @@
 # Bài làm DevOps – ShopLite
 
-Họ tên:
+Họ tên: Nguyễn Đình Sơn
 Mã sinh viên:
-Lớp:
+Lớp: K24-CNTT2
 Repository: https://github.com/Mountain26/CNTT2_DEVOPS_DanhGiaNangLuc_NguyenDinhSon
 
 ## Pha 1 (không dùng AI) – tự đánh dấu phần đã push trước mốc 1
