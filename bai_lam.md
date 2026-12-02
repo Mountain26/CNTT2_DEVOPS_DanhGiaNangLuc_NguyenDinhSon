@@ -57,20 +57,22 @@ Trên máy đang bận cổng 8080, dùng `PROXY_PORT=18091 docker compose ...` 
 | Tên tài khoản có chữ hoa làm image reference không hợp lệ. | Chuyển repository owner sang chữ thường, tạo `ghcr.io/mountain26/shoplite-km:<tag>`. |
 | Chưa kiểm tra tag có trỏ vào commit trên main. | Checkout đầy đủ lịch sử và dùng `git merge-base --is-ancestor "$GITHUB_SHA" origin/main` trước khi build/push. |
 
-Pipeline test trước khi phát hành, gắn nhãn OCI liên kết source repository và commit, dùng cache Docker build giữa các lần chạy.
+Pipeline test trước khi phát hành, gắn nhãn OCI liên kết source repository và commit, dùng cache Docker build giữa các lần chạy. Sau khi push, pipeline pull image bằng cấu hình Docker trống (không đăng nhập), chạy container với profile local và chờ health UP; thất bại ở bước này làm pipeline đỏ.
 
-Image đã phát hành: `ghcr.io/mountain26/shoplite-km:release-1`.
+Image đã phát hành và kiểm thử đầy đủ: `ghcr.io/mountain26/shoplite-km:release-2`.
 
-- Tag `release-1` trỏ vào commit `7048083` trên main và đã push lên GitHub.
-- CI: https://github.com/Mountain26/CNTT2_DEVOPS_DanhGiaNangLuc_NguyenDinhSon/actions/runs/46793772688 — success.
-- Release: https://github.com/Mountain26/CNTT2_DEVOPS_DanhGiaNangLuc_NguyenDinhSon/actions/runs/46793791546 — success, gồm test, login GHCR, build và push.
+- Tag `release-2` trỏ vào commit `c20de69` trên main và đã push lên GitHub; giữ nguyên tag `release-1` của lần phát hành trước.
+- CI: https://github.com/Mountain26/CNTT2_DEVOPS_DanhGiaNangLuc_NguyenDinhSon/actions/runs/46795297380 — success.
+- Release: https://github.com/Mountain26/CNTT2_DEVOPS_DanhGiaNangLuc_NguyenDinhSon/actions/runs/46795304444 — success, gồm test, login GHCR, build, push và kiểm tra image công khai chạy thành công.
 - GHCR manifest của tag trả HTTP 200 với token pull cấp cho client ẩn danh, không dùng tài khoản GitHub: image có thể truy cập công khai.
-- Digest manifest: `sha256:56620bec2ec36fc74966cc3fddc470316f22d949cd37727d13a8d4c7abe92c4f`.
+- Digest manifest: `sha256:3363040a4d4e501cf2681f4a28c20e7e8eeb862925966ddd105f8c193303e9b9`.
+- Bước `Verify public image starts successfully` trên runner GitHub đã thành công: pull ẩn danh, chạy image với `SPRING_PROFILES_ACTIVE=local`, health có status UP, sau đó dọn container.
+- Docker Desktop trên máy làm bài bị kẹt tải layer lớn qua proxy; thử tải trực tiếp cũng timeout. Vì vậy kiểm chứng chạy image GHCR được thực hiện trên runner GitHub, không ghi nhận nhầm lần pull local bị hủy là thành công. Kiểm thử hệ thống Compose nêu trên vẫn được thực hiện trực tiếp trên máy làm bài.
 
 Lệnh chạy image phát hành:
 
 ```sh
-docker run --rm -p 8080:8080 -e SPRING_PROFILES_ACTIVE=local ghcr.io/mountain26/shoplite-km:release-1
+docker run --rm -p 8080:8080 -e SPRING_PROFILES_ACTIVE=local ghcr.io/mountain26/shoplite-km:release-2
 curl -f http://localhost:8080/actuator/health
 ```
 
@@ -82,3 +84,4 @@ curl -f http://localhost:8080/actuator/health
 | 2 | Bảo đảm lần khởi động đầu trên volume trống không phải restart app. | Healthcheck db/app và depends_on với service_healthy. | Áp dụng và kiểm chứng DB/app healthy, RestartCount của app bằng 0. Không chỉ dùng restart policy để che lỗi khởi động sớm. |
 | 3 | Sửa pipeline phát hành theo tag release-*. | Sửa trigger, JDK, working directory, build context, quyền package và tên image chữ thường; kiểm tra tag thuộc main. | Áp dụng; CI và release đã xanh trên GitHub. Kiểm tra manifest GHCR bằng kết nối ẩn danh trả HTTP 200, không chỉ kết luận từ trạng thái push thành công. |
 | 4 | Kiểm thử trên máy đang có ứng dụng khác chiếm cổng 8080. | Cho phép ghi đè PROXY_PORT, mặc định vẫn 8080. | Dùng 18091 trong project kiểm thử riêng; giữ cổng mặc định theo đề và không dừng ứng dụng LMS. |
+| 5 | Kiểm tra image đã phát hành khi tải layer lớn trên máy bị timeout. | Bổ sung bước pull ẩn danh và chạy healthcheck ngay trên runner GitHub sau khi push image. | Áp dụng vào pipeline, phát hành release-2; bước kiểm thử image và toàn bộ pipeline đều thành công. Ghi rõ giới hạn mạng local thay vì coi lần pull local bị hủy là đã đạt. |
